@@ -1,6 +1,6 @@
 from flask import Flask, render_template, request
 from whoosh import index
-from index import search_pagerank, build_doc_mapping
+from index import search_pagerank, build_doc_mapping, search_BM25
 from pagerank import load_ranks
 from time import perf_counter
 
@@ -9,9 +9,6 @@ ix = index.open_dir("whoosh_index")
 ranks = load_ranks("data/pagerank.json")
 mapping = build_doc_mapping(ix)
 
-
-
-
 @app.route("/")
 
 def home():
@@ -19,12 +16,26 @@ def home():
 
 @app.route("/search")
 def search():
+
     query = request.args.get("q", "").strip()
+    ranking = request.args.get("ranking", "pagerank").lower()
+    page = request.args.get("page", 1 , type=int)
+
     if query == "":
         return "Error: Query is empty", 400 
+
+    if ranking not in ("bm25", "pagerank"):
+        return "Error: Invalid ranking method", 400
+
+    if page < 1:
+        return "Error: Invalid page request", 400
+
     start = perf_counter()
 
-    total_matches, results = search_pagerank(ix, query, ranks, mapping, 10)
+    if ranking == "pagerank": 
+        total_matches, results = search_pagerank(ix, query, ranks, mapping, page)
+    else:
+        total_matches, results = search_BM25(ix, query, True, page)
 
     elapsed = perf_counter() - start
     for url, score in results:

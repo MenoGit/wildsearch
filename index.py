@@ -14,6 +14,7 @@ from whoosh.filedb.filestore import FileStorage
 
 PAGES_DIR = "wildsearch-dataset/data/pages"
 INDEX_DIR = "whoosh_index"
+PAGE_SIZE = 10
 
 #settings
 
@@ -82,7 +83,7 @@ def build_doc_mapping(ix):
             mapping[docnum] = int(fields["id"])
     return mapping
 
-def search_pagerank(ix, query_str, ranks, mapping, limit=10):
+def search_pagerank(ix, query_str, ranks, mapping, page=1):
 
     parser = configure_query_parser(ix, conjunctive=True)
     parsed_query = parser.parse(query_str)
@@ -101,12 +102,36 @@ def search_pagerank(ix, query_str, ranks, mapping, limit=10):
 
         results.sort(key=lambda x: x[1], reverse=True)
 
-        top_docs = results[:limit]
+        end = page * PAGE_SIZE 
+        start = end - PAGE_SIZE 
+        
+        top_docs = results[start:end]
         top_results = []
         for docnum, score in top_docs:
             url = searcher.stored_fields(docnum)["url"]
             top_results.append((url,score))
         return total_matches, top_results 
+
+def search_BM25(ix, query_str, conjunctive=True, page=1):
+    parser = configure_query_parser(ix, conjunctive=conjunctive)
+    parsed_query = parser.parse(query_str)
+
+    load_pages = PAGE_SIZE * page 
+    with ix.searcher() as searcher:
+        matching_docs = searcher.search(parsed_query, limit=load_pages)
+        total_matches = len(matching_docs)
+
+
+        top_results = []
+        end = page * PAGE_SIZE 
+        start = end - PAGE_SIZE
+
+        for hit in matching_docs[start:end]:
+            url = hit["url"] 
+            score = hit.score
+            top_results.append((url,score))
+
+        return total_matches, top_results
 
 
 
@@ -197,9 +222,15 @@ def query_session():
 
 
 def main():
-    index_documents(PAGES_DIR, INDEX_DIR)
-    query_session()
+    #index_documents(PAGES_DIR, INDEX_DIR)
+    #query_session()
+    ix = open_dir("whoosh_index")
+    total_results, top_results = search_BM25(ix, "Deer", True, 1)
 
+    print(f"Total matches: {total_results}")
+
+    for url, score in top_results:
+        print(f"{score:.4f} | {url}")
 
 if __name__ == "__main__":
     main()
