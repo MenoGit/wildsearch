@@ -4,45 +4,17 @@
 	<meta charset="utf-8">
 	<meta name="viewport" content="width=device-width, initial-scale=1">
 	<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@2.0.0-beta.5/dist/leaflet.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
 	<script type="importmap">
 		{"imports": {"leaflet": "https://cdn.jsdelivr.net/npm/leaflet@2.0.0-beta.5/dist/leaflet.js"}}
 	</script>
 </head>
 
-
-<body>
-	<div id="map" style="height: 400px"></div>
-
-	<script type="module">
-		import {LeafletMap, TileLayer, GeoJSON} from 'leaflet';
-        const washingtonBounds = [
-            [45.54, -124.85], // Southwest corner
-            [49.05, -116.90]  // Northeast corner
-        ];
-        
-        const map = new LeafletMap('map', {
-            maxBounds: washingtonBounds,
-            maxBoundsViscosity: 1.0,
-        });
-
-        map.fitBounds(washingtonBounds);
-        new TileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-            maxZoom: 19,
-            attribution: '&copy; OpenStreetMap contributors'
-        }).addTo(map);
-        const response = await fetch('/api/gis/washington');
-        const data = await response.json();
-
-        const gmuLayer = new GeoJSON(data, {
-            onEachFeature(feature, layer) {
-                const number = feature.properties.GMU_Num;
-                const name = feature.properties.GMU_Name;
-
-                layer.bindPopup(`GMU ${number} - ${name}`);
-            }
-        });
-
-        gmuLayer.addTo(map);
+<body class="map-page">
+    <div id="map"></div>
+	<script 
+        type="module"
+        src="{{url_for('static', filename='js/map.js')}}">
 	</script>
 
 </body>

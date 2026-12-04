@@ -53,6 +53,10 @@ def washington_map_test():
 def load_washington_gis():
     return send_from_directory("data/gis", "washington_gmus.geojson")
 
+@app.route("/api/gis/oregon")
+def load_oregon_gis():
+    return send_from_directory("data/gis", "oregon_wmus.geojson")
+
 if __name__ == "__main__":
     app.run(debug=True)
 
