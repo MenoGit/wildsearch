@@ -1,4 +1,4 @@
-from flask import Flask, render_template, request
+from flask import Flask, render_template, request, send_from_directory
 from whoosh import index
 from index import search_pagerank, build_doc_mapping, search_BM25
 from pagerank import load_ranks
@@ -44,6 +44,14 @@ def search():
 
 
     return f"Found {total_matches} matching pages: {results}"
+
+@app.route("/washington_map_test")
+def washington_map_test():
+    return render_template("washington_map_test.html") 
+
+@app.route("/api/gis/washington")
+def load_washington_gis():
+    return send_from_directory("data/gis", "washington_gmus.geojson")
 
 if __name__ == "__main__":
     app.run(debug=True)
