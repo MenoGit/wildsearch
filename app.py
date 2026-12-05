@@ -1,4 +1,4 @@
-from flask import Flask, render_template, request, send_from_directory
+from flask import Flask, render_template, request, send_from_directory, jsonify
 from whoosh import index
 from index import search_pagerank, build_doc_mapping, search_BM25
 from pagerank import load_ranks
@@ -42,8 +42,17 @@ def search():
         print(f"{url}, {score}")
     print(f"\nSearch time: {elapsed:.4f} seconds")
 
-
-    return f"Found {total_matches} matching pages: {results}"
+    return jsonify({
+        "query": query,
+        "ranking": ranking,
+        "page": page,
+        "total": total_matches,
+        "elapsed": elapsed,
+        "results": [
+            {"url": url, "score": score}
+            for url, score in results
+        ]
+    })
 
 @app.route("/washington_map_test")
 def washington_map_test():
@@ -52,6 +61,10 @@ def washington_map_test():
 @app.route("/api/gis/washington")
 def load_washington_gis():
     return send_from_directory("data/gis", "washington_gmus.geojson")
+
+@app.route("/api/gis/oregon")
+def load_oregon_gis():
+    return send_from_directory("data/gis", "oregon_wmus.geojson")
 
 if __name__ == "__main__":
     app.run(debug=True)

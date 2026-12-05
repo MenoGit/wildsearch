@@ -4,22 +4,65 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Wild Search</title>
-    <link rel="stylesheet" href="{{url_for('static', filename='style.css')}}" />
+
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+
+    <link rel="stylesheet"
+      href="https://cdn.jsdelivr.net/npm/leaflet@2.0.0-beta.5/dist/leaflet.css">
+    <script type="importmap">
+    {
+        "imports": {
+            "leaflet": "https://cdn.jsdelivr.net/npm/leaflet@2.0.0-beta.5/dist/leaflet.js"
+        }
+    }
+    </script>
+
   </head>
-  <body>
-    <div class="search-container">
-      <h1>Wild Search</h1>
+    <body class="home-page">
 
-      <form class="search-form" action="/search" method="GET">
-        <input
-          type="text"
-          name="q"
-          placeholder="Hunt for..."
-          autocomplete="off"
-        />
+        <header class="site-header">
+            <h1>WildSearch</h1>
+        </header>
 
-        <button type="submit">Search</button>
-      </form>
-    </div>
-  </body>
+        <main>
+            <form class="search-form" action="/search" method="GET">
+                <input
+                    type="text"
+                    name="q"
+                    placeholder="Search hunting regulations, wildlife, GMUs..."
+                    autocomplete="off"
+                >
+                <button type="submit">Search</button>
+            </form>
+
+            <div class="main-layout">
+
+                <section class="map-panel">
+                    <h2>Explore Washington & Oregon</h2>
+                    <div id="map"></div>
+                </section>
+
+                <section class="results-panel">
+                    <h2>Search Results</h2>
+                    <div id="search-results">
+                        <p>Search for hunting information or select a region on the map.</p>
+                    </div>
+
+                </section>
+
+            </div>
+        </main>
+
+        <script
+            type="module"
+            src="{{ url_for('static', filename='js/map.js') }}">
+        </script>
+
+        <script
+            type="module"
+            src="{{ url_for('static', filename='js/search.js') }}">
+        </script>
+
+    </body>
+
 </html>
