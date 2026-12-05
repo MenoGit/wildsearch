@@ -1,4 +1,5 @@
 import {LeafletMap, TileLayer, GeoJSON, Polygon} from 'leaflet';
+import { searchWildSearch } from './search.js';
 
 const mapBounds = [
     [41.99, -124.85], // Southwest corner
@@ -35,12 +36,24 @@ const washingtonGmuLayer = new GeoJSON(washingtonData, {
         const name = feature.properties.GMU_Name;
 
         const query = `GMU ${number}`;
-        const searchURL = `/search?q=${encodeURIComponent(query)}&ranking=pagerank&page=1`
 
         layer.bindPopup(`
             <strong>WMU ${number} - ${name}<strong>
-            <p><a href="${searchURL}"> Search this GMU</a></p>
+            <p>><a href="#" class="region-search">Search this GMU</a></p>
         `);
+
+        layer.on("popupopen", function(event) {
+            const popupElement = event.popup.getElement();
+            const searchLink = popupElement.querySelector(".region-search");
+
+            searchLink.addEventListener("click", function(event) {
+                event.preventDefault();
+                searchWildSearch(query);
+            });
+        });
+
+
+
         layer.bindTooltip(`GMU ${number} - ${name}`, {
             permanent: false,
             direction: "center",
@@ -99,17 +112,31 @@ const oregonGmuLayer = new GeoJSON(oregonData, {
         const name = feature.properties.UNIT_NAME;
 
         const query = `${name} hunting Oregon`;
-        const searchURL = `/search?q=${encodeURIComponent(query)}&ranking=pagerank&page=1`
 
         layer.bindPopup(`
             <strong>WMU ${number} - ${name}<strong>
-            <p><a href="${searchURL}"> Search this</a></p>
+            <p><a href="#" class="region-search">Search this WMU</a></p>
         `);
+
+        layer.on("popupopen", function(event) {
+            const popupElement = event.popup.getElement();
+            const searchLink = popupElement.querySelector(".region-search");
+
+            searchLink.addEventListener("click", function(event) {
+                event.preventDefault();
+                searchWildSearch(query);
+            });
+        });
+
+
+
+
         layer.bindTooltip(`WMU ${number} - ${name}`, {
             permanent: false,
             direction: "center",
             className: "gmu-label"
         });
+
         
         layer.on("pointerover", function() {
             layer.setStyle({
