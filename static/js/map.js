@@ -38,8 +38,8 @@ const washingtonGmuLayer = new GeoJSON(washingtonData, {
         const query = `GMU ${number}`;
 
         layer.bindPopup(`
-            <strong>WMU ${number} - ${name}<strong>
-            <p>><a href="#" class="region-search">Search this GMU</a></p>
+            <strong>GMU ${number} - ${name}</strong>
+            <p><a href="#" class="region-search">Search this GMU</a></p>
         `);
 
         layer.on("popupopen", function(event) {
@@ -114,7 +114,7 @@ const oregonGmuLayer = new GeoJSON(oregonData, {
         const query = `${name} hunting Oregon`;
 
         layer.bindPopup(`
-            <strong>WMU ${number} - ${name}<strong>
+            <strong>WMU ${number} - ${name}</strong>
             <p><a href="#" class="region-search">Search this WMU</a></p>
         `);
 
