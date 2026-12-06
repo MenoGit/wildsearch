@@ -9,23 +9,39 @@ import sys
 
 from whoosh.index import create_in, open_dir, exists_in
 from whoosh.fields import Schema, TEXT, ID
-from whoosh.qparser import QueryParser, OrGroup, AndGroup
+from whoosh.qparser import QueryParser, OrGroup, AndGroup, MultifieldParser
 from whoosh.filedb.filestore import FileStorage
+from urllib.parse import urlsplit, urlunsplit, unquote
 
 PAGES_DIR = "wildsearch-dataset/data/pages"
 INDEX_DIR = "whoosh_index"
 PAGE_SIZE = 10
 
+TITLE_INDEX_DIR = "whoosh_index_titles"
+TITLES_FILE = "titles.json"
+TITLE_BOOST = 0.5
+
 #settings
 
-def get_schema():
-    "schema off the things the crawler collected"
-    return Schema(
-        id=ID(stored=True, unique=True),
-        url=ID(stored=True),
-        text=TEXT(stored=True)
-    )
+#def get_schema():
+#    "schema off the things the crawler collected"
+#    return Schema(
+#        id=ID(stored=True, unique=True),
+#        url=ID(stored=True),
+#        text=TEXT(stored=True)
+#    )
 
+def get_schema(include_titles=False):
+    fields = {
+        "id": ID(stored=True, unique=True),
+        "url": ID(stored=True),
+        "text": TEXT(stored=True)
+    }
+
+    if include_titles:
+        fields["title"] = TEXT(stored=True)
+
+    return Schema(**fields)
 
 def check_index(index_dir):
     return os.path.exists(index_dir) and exists_in(index_dir)
@@ -42,13 +58,49 @@ def get_index(index_dir):
     return open_dir(index_dir)
 
 
-def configure_query_parser(index_instance, conjunctive=True):
+#def configure_query_parser(index_instance, conjunctive=True):
     #and/or
+#    group_mode = AndGroup if conjunctive else OrGroup
+#    return QueryParser("text", index_instance.schema, group=group_mode)
+
+def configure_query_parser(index_instance, conjunctive=True):
+
     group_mode = AndGroup if conjunctive else OrGroup
-    return QueryParser("text", index_instance.schema, group=group_mode)
+
+    if "title" in index_instance.schema:
+        return MultifieldParser(
+            ["title", "text"],
+            index_instance.schema,
+            fieldboosts={
+                "title": TITLE_BOOST,
+                "text": 1.0
+            },
+            group=group_mode
+        )
+
+    return QueryParser(
+        "text",
+        index_instance.schema,
+        group=group_mode
+    )
+
+
+def load_titles():
+    if not os.path.exists(TITLES_FILE):
+        print("Titles file not found.")
+        return {}
+
+    with open(TITLES_FILE, "r", encoding="utf-8") as f:
+        return json.load(f)
 
 
 def write_documents_to_index(ix, pages_dir):
+    include_titles = "title" in ix.schema
+    titles = load_titles() if include_titles else {}
+
+    if include_titles:
+        print(f"Loaded {sum(1 for t in titles.values() if t)} titles.")
+
     if not os.path.exists(pages_dir) and os.path.exists("data/pages"):
         pages_dir = "data/pages"
 
@@ -66,11 +118,18 @@ def write_documents_to_index(ix, pages_dir):
             try:
                 with open(file_path, "r", encoding="utf-8") as f:
                     data = json.load(f)
-                    writer.add_document(
-                        id=str(data["id"]),
-                        url=data["url"],
-                        text=data["text"]
-                    )
+
+                    document = {
+                        "id": str(data["id"]),
+                        "url": data["url"],
+                        "text": data["text"]
+                    }
+
+                    if include_titles:
+                        document["title"] = titles.get(str(data["id"])) or ""
+
+                    writer.add_document(**document)
+
             except Exception as e:
                 print(f"Warning: Failed to parse file {file_name}. Reason: {e}")
 
@@ -111,28 +170,65 @@ def search_pagerank(ix, query_str, ranks, mapping, page=1):
             url = searcher.stored_fields(docnum)["url"]
             top_results.append((url,score))
         return total_matches, top_results 
+def normalize_url(url):
+    parts = urlsplit(url)
+    path = unquote(parts.path)
 
-def search_BM25(ix, query_str, conjunctive=True, page=1):
-    parser = configure_query_parser(ix, conjunctive=conjunctive)
+    if parts.netloc.lower() == "myodfw.com":
+        if path.startswith("/index.php/"):
+            path = path[len("/index.php"):]
+
+    return urlunsplit((
+        parts.scheme.lower(),
+        parts.netloc.lower(),
+        path,
+        parts.query,
+        ""
+    ))
+
+def search_BM25(ix, query_str, conjunctive=True, page=1,
+                deduplicate=False):
+
+    parser = configure_query_parser(
+        ix, conjunctive=conjunctive
+    )
     parsed_query = parser.parse(query_str)
 
-    load_pages = PAGE_SIZE * page 
     with ix.searcher() as searcher:
-        matching_docs = searcher.search(parsed_query, limit=load_pages)
-        total_matches = len(matching_docs)
 
+        if deduplicate:
+            matching_docs = searcher.search(
+                parsed_query, limit=None
+            )
+        else:
+            matching_docs = searcher.search(
+                parsed_query, limit=PAGE_SIZE * page
+            )
 
-        top_results = []
-        end = page * PAGE_SIZE 
+        seen = set()
+        results = []
+
+        for hit in matching_docs:
+            url = hit["url"]
+
+            if deduplicate:
+                normalized = normalize_url(url)
+
+                if normalized in seen:
+                    continue
+
+                seen.add(normalized)
+
+            results.append((url, hit.score))
+
+        total_matches = (
+            len(results) if deduplicate else len(matching_docs)
+        )
+
+        end = page * PAGE_SIZE
         start = end - PAGE_SIZE
 
-        for hit in matching_docs[start:end]:
-            url = hit["url"] 
-            score = hit.score
-            top_results.append((url,score))
-
-        return total_matches, top_results
-
+        return total_matches, results[start:end]
 
 
 def search_index(ix, query_str, limit, conjunctive, option="All"):
@@ -147,10 +243,18 @@ def search_index(ix, query_str, limit, conjunctive, option="All"):
 
 
 
-def index_documents(pages_dir, index_dir):
-    schema = get_schema()
+def index_documents(pages_dir, index_dir, include_titles=False):
+
+    if os.path.exists(index_dir):
+        print(f"Error: '{index_dir}' already exists.")
+        print("Stopping to prevent overwriting an existing index.")
+        return
+
+    schema = get_schema(include_titles=include_titles)
     ix = initialize_index(index_dir, schema)
+
     write_documents_to_index(ix, pages_dir)
+
     print(f"Inverted index is ready '{index_dir}'.")
 
 
@@ -222,15 +326,11 @@ def query_session():
 
 
 def main():
-    #index_documents(PAGES_DIR, INDEX_DIR)
-    #query_session()
-    ix = open_dir("whoosh_index")
-    total_results, top_results = search_BM25(ix, "Deer", True, 1)
-
-    print(f"Total matches: {total_results}")
-
-    for url, score in top_results:
-        print(f"{score:.4f} | {url}")
+    index_documents(
+        PAGES_DIR,
+        TITLE_INDEX_DIR,
+        include_titles=True
+    )
 
 if __name__ == "__main__":
     main()

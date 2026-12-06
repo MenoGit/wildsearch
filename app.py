@@ -1,4 +1,5 @@
 from flask import Flask, render_template, request, send_from_directory, jsonify
+import json
 from whoosh import index
 from index import search_pagerank, build_doc_mapping, search_BM25
 from pagerank import load_ranks
@@ -6,8 +7,20 @@ from time import perf_counter
 
 app = Flask(__name__)
 ix = index.open_dir("whoosh_index")
+ix_titles = index.open_dir("whoosh_index_titles")
 ranks = load_ranks("data/pagerank.json")
 mapping = build_doc_mapping(ix)
+
+with open("titles.json", "r", encoding="utf-8") as f:
+    titles = json.load(f)
+
+with open("data/urls.json", "r", encoding="utf-8") as f:
+    urls = json.load(f)
+
+url_to_title = {
+    url: titles.get(str(doc_id)) or url
+    for doc_id, url in enumerate(urls)
+}
 
 @app.route("/")
 
@@ -35,7 +48,9 @@ def search():
     if ranking == "pagerank": 
         total_matches, results = search_pagerank(ix, query, ranks, mapping, page)
     else:
-        total_matches, results = search_BM25(ix, query, True, page)
+        total_matches, results = search_BM25(
+            ix_titles, query, True, page, deduplicate=True
+        )
 
     elapsed = perf_counter() - start
     for url, score in results:
@@ -49,8 +64,12 @@ def search():
         "total": total_matches,
         "elapsed": elapsed,
         "results": [
-            {"url": url, "score": score}
-            for url, score in results
+        {
+            "url": url,
+            "title": url_to_title.get(url, url),
+            "score": score
+        }
+        for url, score in results
         ]
     })
 
