@@ -1,15 +1,33 @@
-
 const searchForm = document.querySelector(".search-form");
 const resultsContainer = document.getElementById("search-results");
 const rankingSelector = document.getElementById("ranking");
+const stateFilter = document.getElementById("state-filter");
+const animalFilter = document.getElementById("animal-filter");
+const methodFilter = document.getElementById("method-filter");
+const seasonFilter = document.getElementById("season-filter");
 
 export async function searchWildSearch(query, page=1) {
-    if (query.trim() === "") {
+    const state = stateFilter ? stateFilter.value : "";
+    const animal = animalFilter ? animalFilter.value : "";
+    const method = methodFilter ? methodFilter.value : "";
+    const season = seasonFilter ? seasonFilter.value : "";
+
+    if (query.trim() === "" && !state && !animal && !method && !season) {
         return;
     }
     const ranking = rankingSelector.value;
 
-    const url = `/search?q=${encodeURIComponent(query)}&ranking=${ranking}&page=${page}`;
+    const params = new URLSearchParams({
+        q: query,
+        ranking: ranking,
+        page: page,
+        state: state,
+        animal: animal,
+        method: method,
+        season: season
+    });
+
+    const url = `/search?${params.toString()}`;
 
     resultsContainer.textContent = "Searching...";
 
@@ -118,6 +136,3 @@ searchForm.addEventListener("submit", function(event) {
 
     searchWildSearch(query);
 });
-
-
-

@@ -11,6 +11,7 @@ from whoosh.index import create_in, open_dir, exists_in
 from whoosh.fields import Schema, TEXT, ID
 from whoosh.qparser import QueryParser, OrGroup, AndGroup
 from whoosh.filedb.filestore import FileStorage
+from whoosh.query import And, Wildcard
 
 PAGES_DIR = "wildsearch-dataset/data/pages"
 INDEX_DIR = "whoosh_index"
@@ -19,7 +20,7 @@ PAGE_SIZE = 10
 #settings
 
 def get_schema():
-    "schema off the things the crawler collected"
+    # schema off the things the crawler collected
     return Schema(
         id=ID(stored=True, unique=True),
         url=ID(stored=True),
@@ -83,10 +84,28 @@ def build_doc_mapping(ix):
             mapping[docnum] = int(fields["id"])
     return mapping
 
-def search_pagerank(ix, query_str, ranks, mapping, page=1):
+def build_filtered_query(ix, query_str, state="", animal="", method="", season="", conjunctive=True):
+    parser = configure_query_parser(ix, conjunctive=conjunctive)
+    subqueries = []
 
-    parser = configure_query_parser(ix, conjunctive=True)
-    parsed_query = parser.parse(query_str)
+    if query_str:
+        subqueries.append(parser.parse(query_str))
+
+    if state == "washington":
+        subqueries.append(Wildcard("url", "*wdfw.wa.gov*"))
+    elif state == "oregon":
+        subqueries.append(Wildcard("url", "*myodfw.com*"))
+
+    for term_val in [animal, method, season]:
+        if term_val:
+            subqueries.append(parser.parse(term_val))
+
+    if len(subqueries) == 1:
+        return subqueries[0]
+    return And(subqueries)
+
+def search_pagerank(ix, query_str, ranks, mapping, page=1, state="", animal="", method="", season=""):
+    parsed_query = build_filtered_query(ix, query_str, state, animal, method, season, conjunctive=True)
 
     with ix.searcher() as searcher:
 
@@ -112,9 +131,8 @@ def search_pagerank(ix, query_str, ranks, mapping, page=1):
             top_results.append((url,score))
         return total_matches, top_results 
 
-def search_BM25(ix, query_str, conjunctive=True, page=1):
-    parser = configure_query_parser(ix, conjunctive=conjunctive)
-    parsed_query = parser.parse(query_str)
+def search_BM25(ix, query_str, conjunctive=True, page=1, state="", animal="", method="", season=""):
+    parsed_query = build_filtered_query(ix, query_str, state, animal, method, season, conjunctive=conjunctive)
 
     load_pages = PAGE_SIZE * page 
     with ix.searcher() as searcher:

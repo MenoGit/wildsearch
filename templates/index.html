@@ -43,6 +43,56 @@
                 </select>
             </div>
 
+            <details class="advanced-search">
+                <summary>Advanced Search Filters</summary>
+                <div class="filter-grid">
+                    <div class="filter-group">
+                        <label for="state-filter">State</label>
+                        <select id="state-filter" name="state">
+                            <option value="">All States</option>
+                            <option value="washington">Washington (WDFW)</option>
+                            <option value="oregon">Oregon (ODFW)</option>
+                        </select>
+                    </div>
+
+                    <div class="filter-group">
+                        <label for="animal-filter">Animal Type</label>
+                        <select id="animal-filter" name="animal">
+                            <option value="">Any Animal</option>
+                            <option value="deer">Deer</option>
+                            <option value="elk">Elk</option>
+                            <option value="bear">Black Bear</option>
+                            <option value="cougar">Cougar</option>
+                            <option value="turkey">Turkey</option>
+                            <option value="waterfowl">Waterfowl / Duck</option>
+                        </select>
+                    </div>
+
+                    <div class="filter-group">
+                        <label for="method-filter">Method</label>
+                        <select id="method-filter" name="method">
+                            <option value="">Any Method</option>
+                            <option value="archery">Archery</option>
+                            <option value="modern firearm">Modern Firearm / Rifle</option>
+                            <option value="muzzleloader">Muzzleloader</option>
+                            <option value="shotgun">Shotgun</option>
+                        </select>
+                    </div>
+
+                    <div class="filter-group">
+                        <label for="season-filter">Season</label>
+                        <select id="season-filter" name="season">
+                            <option value="">Any Season</option>
+                            <option value="general">General Season</option>
+                            <option value="spring">Spring</option>
+                            <option value="fall">Fall</option>
+                            <option value="late">Late Season</option>
+                            <option value="youth">Youth</option>
+                        </select>
+                    </div>
+                </div>
+            </details>
+
             <div class="main-layout">
 
                 <section class="map-panel">

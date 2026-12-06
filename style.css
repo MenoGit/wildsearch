@@ -1,4 +1,3 @@
-
 * {
     margin: 0;
     padding: 0;
@@ -79,4 +78,48 @@ h1 {
 
 .search-form button:hover {
     background-color: #555;
+}
+
+.advanced-search {
+    margin-top: 15px;
+    background: rgba(255, 255, 255, 0.92);
+    border-radius: 15px;
+    padding: 12px 20px;
+    text-align: left;
+    color: #222;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+}
+
+.advanced-search summary {
+    cursor: pointer;
+    font-weight: 600;
+    font-size: 15px;
+    user-select: none;
+}
+
+.filter-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    gap: 12px;
+    margin-top: 12px;
+}
+
+.filter-group {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.filter-group label {
+    font-size: 12px;
+    font-weight: bold;
+    color: #444;
+}
+
+.filter-group select {
+    padding: 8px;
+    border-radius: 8px;
+    border: 1px solid #ccc;
+    font-size: 14px;
+    background-color: white;
 }

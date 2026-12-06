@@ -21,8 +21,13 @@ def search():
     ranking = request.args.get("ranking", "pagerank").lower()
     page = request.args.get("page", 1 , type=int)
 
-    if query == "":
-        return "Error: Query is empty", 400 
+    state = request.args.get("state", "").strip().lower()
+    animal = request.args.get("animal", "").strip().lower()
+    method = request.args.get("method", "").strip().lower()
+    season = request.args.get("season", "").strip().lower()
+
+    if query == "" and not any([state, animal, method, season]):
+        return "Error: Query and filters are all empty", 400 
 
     if ranking not in ("bm25", "pagerank"):
         return "Error: Invalid ranking method", 400
@@ -33,9 +38,15 @@ def search():
     start = perf_counter()
 
     if ranking == "pagerank": 
-        total_matches, results = search_pagerank(ix, query, ranks, mapping, page)
+        total_matches, results = search_pagerank(
+            ix, query, ranks, mapping, page,
+            state=state, animal=animal, method=method, season=season
+        )
     else:
-        total_matches, results = search_BM25(ix, query, True, page)
+        total_matches, results = search_BM25(
+            ix, query, True, page,
+            state=state, animal=animal, method=method, season=season
+        )
 
     elapsed = perf_counter() - start
     for url, score in results:
@@ -44,6 +55,12 @@ def search():
 
     return jsonify({
         "query": query,
+        "filters": {
+            "state": state,
+            "animal": animal,
+            "method": method,
+            "season": season
+        },
         "ranking": ranking,
         "page": page,
         "total": total_matches,
@@ -68,5 +85,3 @@ def load_oregon_gis():
 
 if __name__ == "__main__":
     app.run(debug=True)
-
-
