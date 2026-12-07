@@ -30,6 +30,15 @@ We developed and tested the project on macOS. The ranking experiments used Pytho
 
 ### 2. Add the search data
 
+The indexes and generated data are stored separately from the source code.
+
+Download [wildsearch-runtime.tar.gz (1.35 GB)](https://github.com/MenoGit/wildsearch/releases/download/v1.0.0/wildsearch-runtime.tar.gz) from the [v1.0.0 release](https://github.com/MenoGit/wildsearch/releases/tag/v1.0.0).
+
+Extract the archive from the repository root:
+
+```bash
+tar -xzf ~/Downloads/wildsearch-runtime.tar.gz
+```
 The indexes and generated data are too large to include in GitHub. Obtain `wildsearch-runtime.tar.gz` from the project authors and extract it from the repository root:
 
 ```bash
