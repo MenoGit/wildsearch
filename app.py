@@ -1,7 +1,10 @@
 from flask import Flask, render_template, request, send_from_directory, jsonify
 import json
 from whoosh import index
-from index import search_pagerank, build_doc_mapping, search_BM25
+from index import (
+    search_pagerank, build_doc_mapping, search_BM25,
+    build_state_docs, find_allowed_docs, STATE_HOSTS
+)
 from pagerank import load_ranks
 from time import perf_counter
 
@@ -10,6 +13,10 @@ ix = index.open_dir("whoosh_index")
 ix_titles = index.open_dir("whoosh_index_titles")
 ranks = load_ranks("data/pagerank.json")
 mapping = build_doc_mapping(ix)
+
+# Docnums differ between the two indexes, so each one needs its own sets.
+state_docs = build_state_docs(ix)
+state_docs_titles = build_state_docs(ix_titles)
 
 with open("titles.json", "r", encoding="utf-8") as f:
     titles = json.load(f)
@@ -34,7 +41,13 @@ def search():
     ranking = request.args.get("ranking", "pagerank").lower()
     page = request.args.get("page", 1 , type=int)
 
-    if query == "":
+    filters = {
+        name: request.args.get(name, "").strip().lower()
+        for name in ("state", "animal", "method", "season")
+    }
+    has_filters = any(filters.values())
+
+    if query == "" and not has_filters:
         return "Error: Query is empty", 400 
 
     if ranking not in ("bm25", "pagerank"):
@@ -43,13 +56,27 @@ def search():
     if page < 1:
         return "Error: Invalid page request", 400
 
+    if filters["state"] and filters["state"] not in STATE_HOSTS:
+        return "Error: Invalid state", 400
+
     start = perf_counter()
 
-    if ranking == "pagerank": 
-        total_matches, results = search_pagerank(ix, query, ranks, mapping, page)
+    # BM25 needs words to score. Without a keyword, score the filter words.
+    # A state alone has no words, so those results use PageRank order.
+    bm25_query = query or " ".join(
+        filters[name] for name in ("animal", "method", "season") if filters[name]
+    )
+    ranking_used = ranking if bm25_query else "pagerank"
+
+    if ranking_used == "pagerank":
+        allowed = find_allowed_docs(ix, state_docs, **filters)
+        total_matches, results = search_pagerank(
+            ix, query, ranks, mapping, page, allowed=allowed
+        )
     else:
+        allowed = find_allowed_docs(ix_titles, state_docs_titles, **filters)
         total_matches, results = search_BM25(
-            ix_titles, query, True, page, deduplicate=True
+            ix_titles, bm25_query, True, page, deduplicate=True, allowed=allowed
         )
 
     elapsed = perf_counter() - start
@@ -57,7 +84,7 @@ def search():
         print(f"{url}, {score}")
     print(f"\nSearch time: {elapsed:.4f} seconds")
 
-    return jsonify({
+    response = {
         "query": query,
         "ranking": ranking,
         "page": page,
@@ -71,7 +98,13 @@ def search():
         }
         for url, score in results
         ]
-    })
+    }
+
+    if has_filters:
+        response["filters"] = filters
+        response["ranking_used"] = ranking_used
+
+    return jsonify(response)
 
 @app.route("/washington_map_test")
 def washington_map_test():

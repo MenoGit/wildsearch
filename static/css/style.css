@@ -205,3 +205,48 @@
     font-size: 14px;
     color: #1F3D32;
 }
+
+
+/* Advanced search filters */
+.advanced-search {
+    padding: 12px 20px;
+    border-radius: 12px;
+    background-color: white;
+}
+
+.advanced-search summary {
+    cursor: pointer;
+    font-size: 14px;
+    font-weight: bold;
+    color: #1F3D32;
+}
+
+.filter-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    gap: 12px;
+    margin-top: 12px;
+}
+
+.filter-group {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.filter-group label {
+    font-size: 12px;
+    font-weight: bold;
+    color: #68776D;
+}
+
+.filter-group select {
+    width: 100%;
+    padding: 8px 12px;
+    border: 1px solid #477A62;
+    border-radius: 8px;
+    background-color: white;
+    color: #1F3D32;
+    font-size: 14px;
+    cursor: pointer;
+}

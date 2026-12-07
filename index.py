@@ -21,6 +21,12 @@ TITLE_INDEX_DIR = "whoosh_index_titles"
 TITLES_FILE = "titles.json"
 TITLE_BOOST = 0.5
 
+# Each state filter selects the pages of that state's wildlife agency.
+STATE_HOSTS = {
+    "washington": "wdfw.wa.gov",
+    "oregon": "myodfw.com"
+}
+
 #settings
 
 #def get_schema():
@@ -142,14 +148,64 @@ def build_doc_mapping(ix):
             mapping[docnum] = int(fields["id"])
     return mapping
 
-def search_pagerank(ix, query_str, ranks, mapping, page=1):
+def build_state_docs(ix):
+    """Map each state to the set of docnums on its agency's website.
+
+    Docnums differ between indexes, so build this once for each index.
+    """
+    state_docs = {state: set() for state in STATE_HOSTS}
+
+    with ix.searcher() as searcher:
+        for docnum in searcher.reader().all_doc_ids():
+            host = urlsplit(searcher.stored_fields(docnum)["url"]).netloc.lower()
+
+            for state, state_host in STATE_HOSTS.items():
+                if host == state_host:
+                    state_docs[state].add(docnum)
+    return state_docs
+
+
+def find_allowed_docs(ix, state_docs, state="", animal="", method="", season=""):
+    """Return the docnums that pass every filter, or None if no filter is set.
+
+    Filters only restrict results; they never change a document's score.
+    They match body text only, so both indexes allow the same pages.
+    """
+    if not any([state, animal, method, season]):
+        return None
+
+    allowed = None
+
+    if state:
+        allowed = set(state_docs[state])
+
+    parser = QueryParser("text", ix.schema, group=AndGroup)
+
+    with ix.searcher() as searcher:
+        for value in (animal, method, season):
+            if value:
+                docs = set(searcher.docs_for_query(parser.parse(value)))
+                allowed = docs if allowed is None else allowed & docs
+
+    return allowed
+
+
+def search_pagerank(ix, query_str, ranks, mapping, page=1, allowed=None):
 
     parser = configure_query_parser(ix, conjunctive=True)
     parsed_query = parser.parse(query_str)
 
     with ix.searcher() as searcher:
 
-        matching_docs = searcher.docs_for_query(parsed_query)
+        if allowed is not None and not query_str:
+            # Filters without a keyword: rank every page that passes them.
+            matching_docs = sorted(allowed)
+        else:
+            matching_docs = searcher.docs_for_query(parsed_query)
+
+            if allowed is not None:
+                matching_docs = [d for d in matching_docs if d in allowed]
+
         results = []
 
         for docnum in matching_docs:
@@ -187,7 +243,11 @@ def normalize_url(url):
     ))
 
 def search_BM25(ix, query_str, conjunctive=True, page=1,
-                deduplicate=False):
+                deduplicate=False, allowed=None):
+
+    # Whoosh treats an empty filter set as "no filter".
+    if allowed is not None and not allowed:
+        return 0, []
 
     parser = configure_query_parser(
         ix, conjunctive=conjunctive
@@ -196,11 +256,13 @@ def search_BM25(ix, query_str, conjunctive=True, page=1,
 
     with ix.searcher() as searcher:
 
-        if deduplicate:
+        if deduplicate or allowed is not None:
             matching_docs = searcher.search(
-                parsed_query, limit=None
+                parsed_query, limit=None, filter=allowed
             )
         else:
+            # Keep this limit: the saved original BM25 evaluation results
+            # depend on Whoosh's top-k scoring and change with limit=None.
             matching_docs = searcher.search(
                 parsed_query, limit=PAGE_SIZE * page
             )

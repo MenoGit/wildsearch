@@ -1,26 +1,110 @@
-
 const searchForm = document.querySelector(".search-form");
 const resultsContainer = document.getElementById("search-results");
 const rankingSelector = document.getElementById("ranking");
+const filterSelectors = {
+    state: document.getElementById("state-filter"),
+    animal: document.getElementById("animal-filter"),
+    method: document.getElementById("method-filter"),
+    season: document.getElementById("season-filter")
+};
+const initialMessage = resultsContainer.textContent.trim();
 
-export async function searchWildSearch(query, page=1) {
-    if (query.trim() === "") {
+// The search shown in the results panel: { query, ranking, filters }
+let currentSearch = null;
+let activeRequest = null;
+
+function readFilters() {
+    const filters = {};
+
+    for (const [name, selector] of Object.entries(filterSelectors)) {
+        if (selector.value) {
+            filters[name] = selector.value;
+        }
+    }
+    return filters;
+}
+
+function isEmptySearch(search) {
+    return search.query.trim() === "" && Object.keys(search.filters).length === 0;
+}
+
+function describeSearch(search, rankingUsed) {
+    const parts = [];
+
+    if (search.query) {
+        parts.push(`"${search.query}"`);
+    }
+    for (const [name, value] of Object.entries(search.filters)) {
+        const option = [...filterSelectors[name].options].find(o => o.value === value);
+        parts.push(option.textContent);
+    }
+    if (rankingUsed && rankingUsed !== search.ranking) {
+        parts.push("sorted by PageRank (BM25 needs a keyword or another filter)");
+    }
+    return parts.join(" · ");
+}
+
+export async function searchWildSearch(query) {
+    const search = {
+        query: query,
+        ranking: rankingSelector.value,
+        filters: readFilters()
+    };
+
+    if (isEmptySearch(search)) {
         return;
     }
-    const ranking = rankingSelector.value;
+    await runSearch(search, 1);
+}
 
-    const url = `/search?q=${encodeURIComponent(query)}&ranking=${ranking}&page=${page}`;
+// Search for a map region. A different selected state would always conflict
+// with the region, so switch it to the region's state.
+export async function searchRegion(query, state) {
+    const stateSelector = filterSelectors.state;
+
+    if (stateSelector.value && stateSelector.value !== state) {
+        stateSelector.value = state;
+    }
+    await searchWildSearch(query);
+}
+
+// Pagination passes the same search object back in, so every page uses the
+// query, ranking and filters of page 1.
+async function runSearch(search, page) {
+    currentSearch = search;
+
+    // Cancel the previous request so a slow response can't replace this one.
+    if (activeRequest) {
+        activeRequest.abort();
+    }
+    const controller = new AbortController();
+    activeRequest = controller;
+
+    const params = new URLSearchParams({
+        q: search.query,
+        ranking: search.ranking,
+        page: page,
+        ...search.filters
+    });
+
+    const url = `/search?${params.toString()}`;
 
     resultsContainer.textContent = "Searching...";
 
     try {
-        const response = await fetch(url);
+        const response = await fetch(url, { signal: controller.signal });
 
         if (!response.ok) {
             throw new Error("Search request failed");
         }
 
     const data = await response.json();
+
+    // A newer search has started, so discard this response.
+    if (controller.signal.aborted) {
+        return;
+    }
+
     resultsContainer.replaceChildren();
 
     const summary = document.createElement("p");
@@ -30,6 +114,12 @@ export async function searchWildSearch(query, page=1) {
         `${data.total} results found in ${data.elapsed.toFixed(2)} seconds`;
 
     resultsContainer.appendChild(summary);
+
+    const description = document.createElement("p");
+    description.className = "search-summary";
+    description.textContent = describeSearch(search, data.ranking_used);
+    resultsContainer.appendChild(description);
+
     if (data.total === 0) {
         const noResults = document.createElement("p");
         noResults.textContent = "No results found. Try a different search.";
@@ -68,7 +158,7 @@ export async function searchWildSearch(query, page=1) {
         previousButton.textContent = "← Previous";
 
         previousButton.addEventListener("click", async function() {
-            await searchWildSearch(query, page -1);
+            await runSearch(search, page - 1);
 
             resultsContainer.scrollIntoView({
                 behavior: "smooth",
@@ -88,7 +178,7 @@ export async function searchWildSearch(query, page=1) {
         nextButton.textContent = "Next →";
 
         nextButton.addEventListener("click", async function() {
-            await searchWildSearch(query, page + 1);
+            await runSearch(search, page + 1);
 
             resultsContainer.scrollIntoView({
                 behavior: "smooth",
@@ -104,6 +194,9 @@ export async function searchWildSearch(query, page=1) {
     }
 
     } catch (error) {
+        if (controller.signal.aborted) {
+            return;
+        }
         resultsContainer.textContent = "Search failed. Please try again.";
         console.error(error);
     }
@@ -119,5 +212,28 @@ searchForm.addEventListener("submit", function(event) {
     searchWildSearch(query);
 });
 
+// Refresh the displayed search when a dropdown changes, so the results always
+// match the selected ranking and filters.
+function refreshSearch() {
+    if (!currentSearch) {
+        return;
+    }
 
+    const search = {
+        query: currentSearch.query,
+        ranking: rankingSelector.value,
+        filters: readFilters()
+    };
 
+    if (isEmptySearch(search)) {
+        activeRequest.abort();
+        currentSearch = null;
+        resultsContainer.textContent = initialMessage;
+        return;
+    }
+    runSearch(search, 1);
+}
+
+for (const selector of [rankingSelector, ...Object.values(filterSelectors)]) {
+    selector.addEventListener("change", refreshSearch);
+}
