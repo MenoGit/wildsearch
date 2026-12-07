@@ -1,5 +1,5 @@
 import {LeafletMap, TileLayer, GeoJSON, Polygon} from 'leaflet';
-import { searchWildSearch } from './search.js';
+import { searchRegion } from './search.js';
 
 const mapBounds = [
     [41.99, -124.85], // Southwest corner
@@ -48,7 +48,7 @@ const washingtonGmuLayer = new GeoJSON(washingtonData, {
 
             searchLink.addEventListener("click", function(event) {
                 event.preventDefault();
-                searchWildSearch(query);
+                searchRegion(query, "washington");
             });
         });
 
@@ -124,7 +124,7 @@ const oregonGmuLayer = new GeoJSON(oregonData, {
 
             searchLink.addEventListener("click", function(event) {
                 event.preventDefault();
-                searchWildSearch(query);
+                searchRegion(query, "oregon");
             });
         });
 
